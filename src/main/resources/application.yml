@@ -1,0 +1,17 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: eshop-auth
+
+eshop:
+  jwt:
+    secret: ${ESHOP_JWT_SECRET:eshop-default-secret-key-must-be-at-least-256-bits-long-for-hs256}
+    access-token-expiry: 1800
+    refresh-token-expiry: 604800
+
+logging:
+  level:
+    com.eshop: INFO
+    org.springframework.security: WARN
