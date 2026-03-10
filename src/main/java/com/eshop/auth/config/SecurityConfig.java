@@ -1,6 +1,7 @@
 package com.eshop.auth.config;
 
 import com.eshop.auth.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +14,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -31,10 +31,14 @@ import java.util.List;
  *   <li>Stateless session management (no HTTP session created)</li>
  *   <li>Public access to {@code /api/auth/**}; all other paths require a valid JWT</li>
  *   <li>CORS for the Angular dev server at {@code http://localhost:4200}</li>
- *   <li>BCrypt password encoding</li>
  *   <li>DAO-based authentication provider backed by the in-memory user store</li>
  * </ul>
- * </p>
+ *
+ * <p>The {@link PasswordEncoder} bean is defined in the sibling {@link PasswordEncoderConfig}
+ * class to eliminate the circular dependency:
+ * {@code SecurityConfig} → {@code UserDetailsServiceImpl} → {@code PasswordEncoder}
+ * → {@code SecurityConfig}. By extracting {@code PasswordEncoder} into its own
+ * configuration, it can be instantiated before {@code SecurityConfig} with no cycles.</p>
  */
 @Configuration
 @EnableWebSecurity
@@ -43,6 +47,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
+    private final PasswordEncoder passwordEncoder;
 
     /**
      * Defines the security filter chain applied to all HTTP requests.
@@ -56,6 +61,10 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) ->
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .anyRequest().authenticated()
@@ -70,16 +79,6 @@ public class SecurityConfig {
     }
 
     /**
-     * Provides a BCrypt-based password encoder for credential hashing.
-     *
-     * @return a {@link BCryptPasswordEncoder} with default strength (10 rounds)
-     */
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
-
-    /**
      * Creates a DAO authentication provider backed by the in-memory user store.
      *
      * @return a configured {@link DaoAuthenticationProvider}
@@ -88,7 +87,7 @@ public class SecurityConfig {
     public AuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
+        provider.setPasswordEncoder(passwordEncoder);
         return provider;
     }
 
