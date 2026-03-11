@@ -1,6 +1,7 @@
 package com.eshop.auth.exception;
 
 import com.eshop.auth.dto.ApiResponse;
+import com.eshop.auth.product.exception.ProductNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.stream.Collectors;
 
 /**
- * Centralised REST exception handler for the authentication service.
+ * Centralised REST exception handler for the authentication and product services.
  *
  * <p>Catches domain exceptions and validation errors, mapping them to structured
  * {@link ApiResponse} envelopes with appropriate HTTP status codes.
@@ -46,6 +47,19 @@ public class GlobalExceptionHandler {
     public ApiResponse<Void> handleInvalidToken(InvalidTokenException ex) {
         log.warn("Token validation failed: {}", ex.getMessage());
         return ApiResponse.failure(ex.getMessage(), "INVALID_TOKEN");
+    }
+
+    /**
+     * Handles the case when a requested product is not found in the catalogue.
+     *
+     * @param ex the exception thrown by the product service
+     * @return a 404 response with the product-not-found message
+     */
+    @ExceptionHandler(ProductNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResponse<Void> handleProductNotFound(ProductNotFoundException ex) {
+        log.warn("Product not found: {}", ex.getMessage());
+        return ApiResponse.failure("Product not found", "PRODUCT_NOT_FOUND");
     }
 
     /**
